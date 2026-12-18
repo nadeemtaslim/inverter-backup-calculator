@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103d38">
+  <meta name="description" content="Estimate inverter runtime, AC load and battery capacity offline. Adjust appliances, charge levels and efficiency to compare backup plans.">
+  <title>Backup Planner · Inverter and battery calculator</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23103d38'/%3E%3Cpath d='M23 5 9 23h9l-2 12 15-20H21Z' fill='%23c0f58c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M14 1 3 14h7l-1 9 12-14h-8Z"/></symbol>
+    <symbol id="reset-icon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="battery" viewBox="0 0 24 24"><rect x="2" y="6" width="17" height="12" rx="2.5"/><path d="M22 10v4M6 10v4m4-4v4m4-4v4"/></symbol>
+    <symbol id="plug" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M4 8h16M6 8v4a6 6 0 0 0 12 0V8m-6 10v4"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap toolbar">
+      <div class="brand"><span class="mark"><svg aria-hidden="true"><use href="#bolt"/></svg></span>Backup Planner</div>
+      <nav aria-label="Calculator actions">
+        <button id="reset" type="button" aria-label="Reset to example" title="Reset to example"><svg aria-hidden="true"><use href="#reset-icon"/></svg><span>Reset</span></button>
+        <button id="download" type="button" class="solid" aria-label="Download summary" title="Download text summary"><svg aria-hidden="true"><use href="#save"/></svg><span>Save summary</span></button>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Inverter &amp; battery calculator</h1>
+    <noscript>Enable JavaScript in this browser to run the calculator.</noscript>
+    <section class="hero" aria-label="Backup estimate">
+      <div class="result">
+        <h2><svg aria-hidden="true"><use href="#clock"/></svg>Estimated runtime</h2>
+        <div id="runtime" aria-live="polite" aria-atomic="true">—</div>
+        <div class="metrics">
+          <div>Appliance load<strong id="watts">—</strong></div>
+          <div>Usable battery energy<strong id="usable">—</strong></div>
+        </div>
+      </div>
+      <figure id="figure">
+        <figcaption>
+          <span>Battery charge</span>
+          <span id="charge-label"></span>
+        </figcaption>
+        <div id="graph">
+          <svg class="chart" viewBox="0 0 440 110" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#c3ff94" stop-opacity=".33"/>
+                <stop offset="1" stop-color="#c3ff94" stop-opacity=".016"/>
+              </linearGradient>
+            </defs>
+            <path class="gridline" d="M0 5H440M0 55H440M0 105H440M110 5V105M220 5V105M330 5V105"/>
+            <path fill="url(#fade)" stroke="none" d="M0 5 440 105H0Z"/>
+            <path class="slope" d="M0 5 440 105"/>
+          </svg>
+          <i class="point first"></i><i class="point last"></i>
+          <div id="cursor" hidden><i class="point"></i></div>
+          <input id="scrub" type="range" min="0" max="100" value="0" aria-label="Explore estimated charge over time">
+        </div>
+        <div class="axis"><span id="now"></span><span id="middle"></span><span id="end"></span></div>
+        <p id="chart-note" hidden></p>
+      </figure>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <div class="columns">
+      <section class="panel bank">
+        <h2><svg aria-hidden="true"><use href="#battery"/></svg>Battery &amp; inverter</h2>
+        <div class="fields">
+          <label>Bank voltage
+            <span class="field"><input id="voltage" type="number" min="1" max="1000" step="any" value="12" required inputmode="decimal"><span>V</span></span>
+          </label>
+          <label>Bank capacity
+            <span class="field"><input id="capacity" type="number" min="0.1" max="100000" step="any" value="150" required inputmode="decimal"><span>Ah</span></span>
+          </label>
+          <label>Initial charge
+            <span class="field"><input id="start" type="number" min="1" max="100" step="any" value="100" required inputmode="decimal"><span>%</span></span>
+          </label>
+          <label>Charge reserve
+            <span class="field"><input id="reserve" type="number" min="0" max="99" step="any" value="50" required inputmode="decimal"><span>%</span></span>
+          </label>
+          <label>Inverter efficiency
+            <span class="field"><input id="efficiency" type="number" min="1" max="100" step="any" value="90" required inputmode="decimal"><span>%</span></span>
+          </label>
+          <label>Extra DC draw
+            <span class="field"><input id="overhead" type="number" min="0" max="10000" step="any" value="0" required inputmode="decimal"><span>W</span></span>
+          </label>
+        </div>
+        <p class="hint">Use the whole bank’s ratings. Leave extra draw at zero if efficiency already includes inverter losses.</p>
+      </section>
+      <section class="panel appliances">
+        <div class="heading">
+          <h2><svg aria-hidden="true"><use href="#plug"/></svg>Appliances</h2>
+          <button id="add" class="soft" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#plus"/></svg>Add<span> appliance</span></button>
+        </div>
+        <div class="row labels" aria-hidden="true"><span>Device</span><span>Watts each</span><span>Qty</span><span>Total</span></div>
+        <div id="rows"></div>
+        <p id="empty" hidden>Add an appliance to start estimating runtime.</p>
+        <p class="hint">Switch devices on or off to compare. Replace sample wattages with your own measurements.</p>
+      </section>
+    </div>
+    <section class="panel plan">
+      <div class="heading">
+        <h2><svg aria-hidden="true"><use href="#bolt"/></svg>Plan for a target runtime</h2>
+        <span id="status" role="status"></span>
+      </div>
+      <div class="planning">
+        <label>Target runtime
+          <span class="field"><input id="target" type="number" min="0.1" max="720" step="any" value="4" required inputmode="decimal"><span>h</span></span>
+        </label>
+        <div class="reading">Capacity needed<strong id="required">—</strong></div>
+        <label>Load power factor
+          <span class="field"><input id="powerFactor" type="number" min="0.01" max="1" step="any" value="0.8" required inputmode="decimal"><span>PF</span></span>
+        </label>
+        <div class="reading">Running load<strong id="va">—</strong></div>
+      </div>
+      <p class="hint">Capacity is the estimated total at this bank voltage. Running VA excludes startup surge and sizing margins.</p>
+    </section>
+    <details>
+      <summary><svg aria-hidden="true"><use href="#info"/></svg>How the estimate works</summary>
+      <div class="method">
+        <p id="math"></p>
+        <p>Usable energy is bank voltage × amp-hours × (initial charge − reserve) / 100. Divide this energy by the battery draw to get runtime. Battery draw equals AC watts divided by inverter efficiency as a fraction, plus any separate DC load.</p>
+        <p>For a target runtime, the same calculation runs in reverse. Apparent power in VA is the real load in watts divided by the combined load power factor. Check both continuous watt and VA limits, plus starting surges, against the manufacturer’s specifications.</p>
+        <p>The chart assumes a steady load and a linear change in charge. Temperature, discharge rate, age, cutoffs and cycling appliances can change actual runtime. Use manufacturer data for your reserve. This is a planning estimate, not an installation specification.</p>
+      </div>
+    </details>
+    <footer><svg aria-hidden="true"><use href="#check"/></svg> Runs offline. Your inputs stay in this tab unless you save a summary.</footer>
+  </main>
+  <template id="load-row">
+    <div class="row device">
+      <div class="name">
+        <label class="toggle"><input type="checkbox" role="switch"><span></span></label>
+        <input type="text" maxlength="40" spellcheck="false" placeholder="Appliance">
+      </div>
+      <input class="each" type="number" min="0.1" max="100000" step="any" required inputmode="decimal">
+      <input class="qty" type="number" min="1" max="999" step="1" required inputmode="numeric">
+      <span class="subtotal"></span>
+      <button type="button" class="remove" title="Remove appliance"><svg aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+  </template>
+  <dialog id="picker" aria-labelledby="add-title">
+    <form id="new-item">
+      <div class="heading"><h2 id="add-title">Add an appliance</h2><button type="button" id="dismiss" aria-label="Close"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+      <label>Appliance name<input type="text" maxlength="40" id="item-name" required placeholder="e.g. Desk lamp" autofocus></label>
+      <div id="presets" aria-label="Example appliances"></div>
+      <div class="fields">
+        <label>Watts each<span class="field"><input id="item-watts" type="number" min="0.1" max="100000" step="any" inputmode="decimal" required><span>W</span></span></label>
+        <label>Quantity<span class="field"><input id="item-qty" type="number" min="1" max="999" step="1" inputmode="numeric" required value="1"></span></label>
+      </div>
+      <button type="submit" class="solid">Add appliance</button>
+    </form>
+  </dialog>
+  <dialog id="reset-dialog" aria-labelledby="restore-title">
+    <h2 id="restore-title">Restore the example?</h2>
+    <p>This replaces all the values and appliances in your current plan.</p>
+    <div class="actions"><button id="cancel" type="button" autofocus>Cancel</button><button class="solid" id="restore" type="button">Reset plan</button></div>
+  </dialog>
+  <script src="calculator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
